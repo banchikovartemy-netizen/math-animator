@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from math_engine.checks import require_passed
 from rendering.cli import ROOT, artifact_module
-from validation.video import validate_video
+from validation.video import PROFILES, validate_video
 
 
 def verify_artifact(job, mode, directory):

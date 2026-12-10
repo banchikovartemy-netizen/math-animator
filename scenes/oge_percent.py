@@ -47,8 +47,14 @@ class OGEPercent(ExplainedScene):
         changes = self.label("Сначала +20%, затем −20%", 4.25, size=34)
         question = self.label("Вернётся ли исходная цена?", 3.35,
                               size=31, color=GOLD)
+        route = self.formula_line(
+            r"1\,000 \longrightarrow +20\% \longrightarrow -20\% \longrightarrow ?",
+            2.2,
+        )
+        route.set_color_by_tex("+20%", ACCENT)
+        route.set_color_by_tex("-20%", GOLD)
         intro = [Write(header), FadeIn(kind), Write(price), FadeIn(changes),
-                 FadeIn(question, shift=UP * 0.1)]
+                 FadeIn(question, shift=UP * 0.1), FadeIn(route)]
         self.play_narration("intro", intro, run_time=1.5)
 
         step1 = self.label("ШАГ 1 · ПОВЫШАЕМ НА 20%", 1.9,
@@ -57,7 +63,7 @@ class OGEPercent(ExplainedScene):
         raised = self.formula_line(r"1\,000 + 200 = 1\,200", 0.1)
         add.set_color_by_tex(r"1\,000", GOLD)
         raised.set_color_by_tex(r"1\,200", ACCENT)
-        self.play_narration("increase", [FadeIn(step1), Write(add),
+        self.play_narration("increase", [FadeOut(route), FadeIn(step1), Write(add),
                                              Write(raised)], run_time=1.0)
 
         step2 = self.label("ШАГ 2 · СКИДКА ОТ НОВОЙ ЦЕНЫ", -1.05,
@@ -80,7 +86,7 @@ class OGEPercent(ExplainedScene):
                                            color=GOLD)
         takeaway = self.label("Следующий процент считают от 1 200 ₽.",
                               -7.05, size=23, color=GOLD)
-        old = [header, kind, price, changes, question, step1, add, raised,
+        old = [price, changes, question, step1, add, raised,
                box, step2, discount, final_price]
         self.play_narration("conclusion", [FadeOut(VGroup(*old)),
                                                 FadeIn(result, shift=UP * .15),
