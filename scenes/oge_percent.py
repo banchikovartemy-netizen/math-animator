@@ -1,6 +1,6 @@
 """Short, narrated vertical lesson for an OGE percentage problem."""
 from pathlib import Path
-import wave
+import json
 
 from manim import *
 from animation.components import ACCENT, ExplainedScene
@@ -11,12 +11,14 @@ config.frame_width = 9
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIO_DIR = ROOT / "examples" / "audio" / "oge_percent"
+NARRATION = json.loads((ROOT / "examples" / "narration" / "oge_percent.json").read_text())
+VOICE_SEGMENTS = {segment["id"]: segment for segment in NARRATION["segments"]}
 GOLD = "#FFD166"
 
 
 def voice_seconds(name):
-    with wave.open(str(AUDIO_DIR / f"{name}.wav"), "rb") as clip:
-        return clip.getnframes() / clip.getframerate()
+    segment = VOICE_SEGMENTS[name]
+    return segment["duration_frames"] / segment["sample_rate"]
 
 
 class OGEPercent(ExplainedScene):
@@ -36,7 +38,6 @@ class OGEPercent(ExplainedScene):
 
     def play_narration(self, name, animations, run_time=0.85):
         duration = voice_seconds(name)
-        self.add_sound(str(AUDIO_DIR / f"{name}.wav"))
         self.play(*animations, run_time=run_time)
         self.wait(max(0, duration - run_time))
 

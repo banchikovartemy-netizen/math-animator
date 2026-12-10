@@ -85,6 +85,7 @@ def render_segment(job,mode,segment_id,smoke=False):
 
 def assemble(job,mode,directory=None,smoke=False):
     started=time.monotonic();solution=checked_solution(job)
+    manifest=load_manifest(job)
     stage='smoke' if smoke else mode
     output=ROOT/'outputs'/job/stage;output.mkdir(parents=True,exist_ok=True)
     source=Path(directory) if directory else output
@@ -103,8 +104,29 @@ def assemble(job,mode,directory=None,smoke=False):
     target=output/f'{job}.mp4'
     command=['ffmpeg','-y','-v','warning','-f','concat','-safe','0','-i',str(concat),'-map','0:v:0','-c','copy','-movflags','+faststart',str(target)]
     with (output/'assembly.log').open('w') as log:subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,check=True)
+    audio_report=None
+    if manifest.get('audio'):
+        audio_path=(ROOT/manifest['audio']).resolve()
+        if not audio_path.is_relative_to(ROOT) or not audio_path.is_file():
+            raise ValueError('Invalid narration asset')
+        muxed=output/f'{job}.with-audio.mp4'
+        audio_command=['ffmpeg','-y','-v','warning','-i',str(target),'-i',str(audio_path),
+                       '-map','0:v:0','-map','1:a:0','-c:v','copy','-af','aresample=48000,apad',
+                       '-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(muxed)]
+        with (output/'assembly.log').open('a') as log:
+            subprocess.run(audio_command,stdout=log,stderr=subprocess.STDOUT,check=True)
+        muxed.replace(target)
+        probe=subprocess.run(['ffprobe','-v','error','-select_streams','a:0','-show_streams',
+                              '-of','json',str(target)],check=True,capture_output=True,text=True)
+        audio_streams=json.loads(probe.stdout).get('streams',[])
+        if len(audio_streams)!=1 or audio_streams[0].get('codec_name')!='aac':
+            raise ValueError('Narration audio track missing or invalid')
+        audio_report={'path':manifest['audio'],'codec':audio_streams[0]['codec_name'],
+                      'sample_rate':int(audio_streams[0]['sample_rate']),
+                      'channels':audio_streams[0]['channels']}
     report={'job':job,'mode':mode,'smoke':smoke,'status':'passed','solution':solution,
             'video':validate_video(target,mode),'segments':reports,'assembly_seconds':time.monotonic()-started}
+    if audio_report:report['audio']=audio_report
     (output/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     (output/'solution.json').write_text(json.dumps(solution,ensure_ascii=False,indent=2))
     print(target);return target

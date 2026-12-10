@@ -27,6 +27,7 @@ def segments_for(job,smoke=False,root=ROOT):
 def dependencies(job,segment,root=ROOT):
     m=load_manifest(job,root)
     paths=[segment['scene'],m['solution'],*segment.get('dependencies',[]),*m.get('dependencies',[])]
+    if m.get('audio'):paths.append(m['audio'])
     for path in paths:
         resolved=(root/path).resolve()
         if not resolved.is_relative_to(root.resolve()) or not resolved.is_file():
