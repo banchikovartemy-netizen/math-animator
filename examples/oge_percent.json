@@ -6,7 +6,7 @@
       "scene": "scenes/oge_percent.py",
       "class": "OGEPercent",
       "dependencies": [
-        "examples/oge_percent_narration.json",
+        "examples/narration/oge_percent.json",
         "examples/audio/oge_percent/01_intro.wav",
         "examples/audio/oge_percent/02_increase.wav",
         "examples/audio/oge_percent/03_decrease.wav",
@@ -20,7 +20,7 @@
       "scene": "scenes/oge_percent.py",
       "class": "OGEPercent",
       "dependencies": [
-        "examples/oge_percent_narration.json",
+        "examples/narration/oge_percent.json",
         "examples/audio/oge_percent/01_intro.wav",
         "examples/audio/oge_percent/02_increase.wav",
         "examples/audio/oge_percent/03_decrease.wav",
