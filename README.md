@@ -74,10 +74,10 @@ math-animator integration --mode final
 ```
 
 Видео: `outputs/<job>/<mode>/<job>.mp4`. Preview: 1280×720/24 FPS;
-Final: 1920×1080/30 FPS; H.264/MP4, 16:9, русский текст. Аудио пока нет.
-Продолжительность определяет индивидуальная сцена. Вертикальный формат пока
-не реализован: профили централизованы в validation.video.PROFILES, но 9:16
-требует отдельной перекомпоновки сцен, а не простого изменения разрешения.
+Final: 1920×1080/30 FPS; вертикальные профили — 720×1280/24 FPS и
+1080×1920/30 FPS. Все профили — H.264/MP4. Озвучку можно добавить в
+индивидуальную сцену через Manim `add_sound`; синтез текста в голос пока
+делается отдельно и сохраняется как проверяемый аудиофайл.
 
 ## Архитектура
 
@@ -150,6 +150,7 @@ CI рендерит без сети и без секретов; это не за
 ```bash
 math-animator integral_graph --mode preview --smoke
 math-animator integral_graph --mode final --workers 3
+math-animator oge_percent --mode vertical-final
 math-animator integral_graph --mode final --segment points
 ```
 

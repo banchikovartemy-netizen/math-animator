@@ -12,7 +12,7 @@ on:
       mode:
         default: 'final'
         type: choice
-        options: ['preview', 'final']
+        options: ['preview', 'final', 'vertical-preview', 'vertical-final']
       fresh:
         description: 'Benchmark a new render with prepared environment but no video/assets cache'
         type: boolean

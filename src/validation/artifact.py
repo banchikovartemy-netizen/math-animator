@@ -35,7 +35,7 @@ def verify_artifact(job, mode, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job')
-    parser.add_argument('--mode', choices=['preview', 'final'], required=True)
+    parser.add_argument('--mode', choices=PROFILES, required=True)
     parser.add_argument('--directory', type=Path, required=True)
     args = parser.parse_args()
     verify_artifact(args.job, args.mode, args.directory)

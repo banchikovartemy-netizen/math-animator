@@ -1,0 +1,31 @@
+{
+  "solution": "examples/oge_percent_solution.py",
+  "segments": [
+    {
+      "id": "lesson",
+      "scene": "scenes/oge_percent.py",
+      "class": "OGEPercent",
+      "dependencies": [
+        "examples/oge_percent_narration.json",
+        "examples/audio/oge_percent/01_intro.wav",
+        "examples/audio/oge_percent/02_increase.wav",
+        "examples/audio/oge_percent/03_decrease.wav",
+        "examples/audio/oge_percent/04_conclusion.wav"
+      ]
+    }
+  ],
+  "preview_segments": [
+    {
+      "id": "lesson",
+      "scene": "scenes/oge_percent.py",
+      "class": "OGEPercent",
+      "dependencies": [
+        "examples/oge_percent_narration.json",
+        "examples/audio/oge_percent/01_intro.wav",
+        "examples/audio/oge_percent/02_increase.wav",
+        "examples/audio/oge_percent/03_decrease.wav",
+        "examples/audio/oge_percent/04_conclusion.wav"
+      ]
+    }
+  ]
+}

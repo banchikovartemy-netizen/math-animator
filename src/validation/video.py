@@ -3,7 +3,12 @@ from fractions import Fraction
 import subprocess
 from pathlib import Path
 
-PROFILES = {"preview": (1280, 720, 24), "final": (1920, 1080, 30)}
+PROFILES = {
+    "preview": (1280, 720, 24),
+    "final": (1920, 1080, 30),
+    "vertical-preview": (720, 1280, 24),
+    "vertical-final": (1080, 1920, 30),
+}
 
 def validate_frame_rate(average, nominal, expected):
     # Concatenating hundreds of Manim clips rounds timestamps to the MP4 clock.
