@@ -1,0 +1,5 @@
+{
+  "solution": "examples/order_codes_solution.py",
+  "segments": [{"id":"lesson","scene":"scenes/order_codes.py","class":"OrderCodes"}],
+  "preview_segments": [{"id":"sample","scene":"scenes/order_codes.py","class":"OrderCodesSample"}]
+}
