@@ -1,0 +1,81 @@
+name: OGE Factory
+on:
+  workflow_dispatch:
+    inputs:
+      count: {description: 'Сколько новых видео', required: true, type: number, default: 1}
+      category: {description: 'Тема или all', type: string, default: all}
+      difficulty: {description: 'Уровень', type: choice, options: [basic]}
+      quality: {description: 'Профиль', type: choice, options: [standard, preview, high]}
+      workers: {description: 'Параллелизм', type: string, default: auto}
+      source: {description: 'Банк', type: string, default: author}
+      ads: {description: 'Кампания (off по умолчанию)', type: string, default: 'off'}
+      test: {description: 'Запустить проверки перед выпуском', type: boolean, default: true}
+      max_runtime_minutes: {description: 'Бюджет времени, мин', type: number, default: 120}
+      max_attempts: {description: 'Лимит кандидатов (0 = три на ролик)', type: number, default: 0}
+permissions: {contents: write}
+concurrency: {group: oge-factory-production, cancel-in-progress: false}
+jobs:
+  produce:
+    runs-on: ${{ vars.OGE_FACTORY_HOME && fromJSON('["self-hosted","linux","oge-factory"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 360
+    env:
+      OGE_HOME: ${{ vars.OGE_FACTORY_HOME }}
+      COUNT: ${{ inputs.count }}
+      CATEGORY: ${{ inputs.category }}
+      QUALITY: ${{ inputs.quality }}
+      WORKERS: ${{ inputs.workers }}
+      SOURCE: ${{ inputs.source }}
+      DIFFICULTY: ${{ inputs.difficulty }}
+      ADS: ${{ inputs.ads }}
+      MINUTES: ${{ inputs.max_runtime_minutes }}
+      ATTEMPTS: ${{ inputs.max_attempts }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: vars.OGE_FACTORY_HOME == ''
+        uses: actions/checkout@v4
+        with:
+          ref: factory-state
+          path: .factory-ledger
+      - if: vars.OGE_FACTORY_HOME == ''
+        name: Restore authoritative ledger for a limited verification run
+        run: |
+          test "$COUNT" -ge 1 && test "$COUNT" -le 5
+          test "$SOURCE" = author
+          test -s .factory-ledger/factory.sqlite
+          git -C .factory-ledger config user.name "OGE Factory"
+          git -C .factory-ledger config user.email "factory@users.noreply.github.com"
+          mkdir "$RUNNER_TEMP/oge-production"
+          cp .factory-ledger/factory.sqlite "$RUNNER_TEMP/oge-production/"
+          echo "OGE_HOME=$RUNNER_TEMP/oge-production" >> "$GITHUB_ENV"
+          echo "OGE_STATE_CHECKOUT=$PWD/.factory-ledger" >> "$GITHUB_ENV"
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y ffmpeg fonts-dejavu-core
+      - name: Require existing persistent production volume
+        run: |
+          test -n "$OGE_HOME" && test -f "$OGE_HOME/factory.sqlite"
+          case "$(realpath "$OGE_HOME")/" in "$GITHUB_WORKSPACE/"*) exit 1;; esac
+          test "$ADS" = off
+          mkdir -p "$RUNNER_TEMP/oge-result-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Install factory tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oge-venv"
+          "$RUNNER_TEMP/oge-venv/bin/pip" install -r oge_engine/factory-requirements.txt pytest==8.3.5
+          echo "$RUNNER_TEMP/oge-venv/bin" >> "$GITHUB_PATH"
+      - if: inputs.test
+        run: python -m pytest -q oge_engine/tests
+      - name: Produce and collect batch
+        run: |
+          python -m oge_engine backup
+          EXTRA=()
+          if [ "$ATTEMPTS" != 0 ]; then EXTRA+=(--max-attempts "$ATTEMPTS"); fi
+          OGE_RECEIPT="$RUNNER_TEMP/oge-receipt-$GITHUB_RUN_ID" python -m oge_engine generate --count "$COUNT" --category "$CATEGORY" --quality "$QUALITY" --workers "$WORKERS" --source "$SOURCE" --difficulty "$DIFFICULTY" --max-runtime-minutes "$MINUTES" "${EXTRA[@]}"
+      - if: always()
+        run: |
+          RECEIPT="$RUNNER_TEMP/oge-receipt-$GITHUB_RUN_ID"
+          if test -f "$RECEIPT"; then cp "$(cat "$RECEIPT")"/batch* "$RUNNER_TEMP/oge-result-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/oge-result-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7

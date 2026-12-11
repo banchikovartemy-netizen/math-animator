@@ -1,0 +1,1 @@
+"""OGE Factory batch producer."""

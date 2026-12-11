@@ -1,0 +1,12 @@
+quality = "standard"
+count = 1
+voice = "gtts-2.5.4-ru"
+accent = "#64D8CB"
+gold = "#FFD166"
+font = "DejaVu Sans"
+background = "#000000"
+min_disk_mb = 150
+max_workers = 3
+tts_spacing = 0.4
+exam_year = 2027
+renderer = "cards"

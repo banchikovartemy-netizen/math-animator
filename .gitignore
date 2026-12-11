@@ -8,3 +8,5 @@ outputs/
 *.pyc
 .cache/
 downloaded/
+.factory/
+.venv-factory/

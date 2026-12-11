@@ -1,0 +1,125 @@
+import json
+import sqlite3
+import wave
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import pytest
+from oge_engine.catalog import TOPICS, task, solve
+from oge_engine.store import setup, reserve, db, backup, insert
+from oge_engine.media import script, timeline, PROFILES
+from oge_engine.voice import clip, speak
+import jsonschema
+
+
+@pytest.mark.parametrize("kind", list(TOPICS))
+def test_exact_and_script(kind):
+    for n in (1, 12, 199):
+        t = task(kind, n)
+        s = solve(t)
+        assert all(s["checks"]) and len(s["steps"]) == 2
+        jsonschema.validate(
+            script(t, s),
+            json.loads(Path("oge_engine/storyboard.schema.json").read_text()),
+        )
+        with pytest.raises(ValueError):
+            solve(dict(t, answer="неверно"))
+
+
+def test_parallel_reservation_and_backup(tmp_path):
+    setup(tmp_path)
+    with ThreadPoolExecutor(4) as pool:
+        rows = list(
+            pool.map(lambda i: reserve(tmp_path, str(i), "all", "author"), range(12))
+        )
+    assert len({r["id"] for r in rows}) == 12
+    dst = tmp_path / "backup.sqlite"
+    backup(tmp_path, dst)
+    with sqlite3.connect(dst) as c:
+        assert (
+            c.execute("select count(*) from tasks where status='RESERVED'").fetchone()[
+                0
+            ]
+            == 12
+        )
+    with db(tmp_path) as c, pytest.raises(sqlite3.IntegrityError):
+        insert(c, rows[0])
+
+
+def test_no_implicit_history(tmp_path):
+    with pytest.raises(sqlite3.OperationalError):
+        reserve(tmp_path, "x", "all", "author")
+    (tmp_path / "orphan").touch()
+    with pytest.raises(ValueError):
+        setup(tmp_path)
+
+
+def test_provider_failure_never_commits(tmp_path):
+    class Offline:
+        name = "offline"
+        calls = 0
+
+        def save(self, text, path):
+            self.calls += 1
+            raise ConnectionError()
+
+    p = Offline()
+    with pytest.raises(ConnectionError):
+        clip(tmp_path, "проверка", p, 0)
+    assert p.calls == 3 and not list(tmp_path.iterdir())
+
+
+def test_clip_repair_and_cache(tmp_path):
+    import subprocess
+
+    class Sine:
+        name = "test-fixture"
+        calls = 0
+
+        def save(self, text, path):
+            self.calls += 1
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=duration=1",
+                    str(path),
+                ],
+                check=True,
+            )
+
+    p = Sine()
+    a, hit = clip(tmp_path, "один", p, 0)
+    assert not hit
+    assert clip(tmp_path, "один", p, 0) == (a, True)
+    a.write_bytes(b"bad")
+    assert not clip(tmp_path, "один", p, 0)[1] and p.calls == 2
+
+
+def test_missing_disk(tmp_path):
+    from oge_engine.production import run
+
+    setup(tmp_path)
+    assert not run(
+        tmp_path,
+        dict(
+            count=1,
+            category="all",
+            source="author",
+            workers="auto",
+            max_attempts=1,
+            max_runtime_minutes=1,
+        ),
+        dict(max_workers=1, min_disk_mb=10**14),
+    )
+    with db(tmp_path) as c:
+        assert c.execute("select count(*) from videos").fetchone()[0] == 0
+
+
+def test_speech():
+    assert "больше или равно" in speak("x ≥ 12")
+    assert "корень" in speak("√16") and "в кубе" in speak("2³")
