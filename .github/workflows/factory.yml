@@ -63,7 +63,7 @@ jobs:
           "$RUNNER_TEMP/oge-venv/bin/pip" install -r oge_engine/factory-requirements.txt pytest==8.3.5
           echo "$RUNNER_TEMP/oge-venv/bin" >> "$GITHUB_PATH"
       - if: inputs.test
-        run: python -m pytest -q oge_engine/tests
+        run: env -u OGE_STATE_CHECKOUT -u OGE_HOME python -m pytest -q oge_engine/tests
       - name: Produce and collect batch
         run: |
           python -m oge_engine backup
