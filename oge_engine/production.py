@@ -48,8 +48,13 @@ def worker(root, t, opt, cfg):
     tmp = root / "work" / tid
     tmp.mkdir(parents=True, exist_ok=True)
     (root / "audio").mkdir(exist_ok=True)
-    provider = GoogleRussian()
-    if cfg["voice"] != provider.name:
+    if cfg["voice"] == "recordings":
+        from .recordings import RecordedVoice
+
+        provider = RecordedVoice(cfg["recordings_manifest"])
+    else:
+        provider = GoogleRussian()
+    if cfg["voice"] != "recordings" and cfg["voice"] != provider.name:
         raise ValueError("Неизвестный голос")
 
     def record(table, payload):
@@ -65,7 +70,10 @@ def worker(root, t, opt, cfg):
             ).fetchone()
         s = json.loads(cached[0]) if cached else solve(t)
     with stage(root, tid, "VALIDATING"):
-        if s != solve(t):
+        verified = solve(t)
+        if cached and s != verified:
+            s = verified  # Supersede an obsolete derived cache after a schema upgrade.
+        if s != verified:
             raise ValueError("Изменилось решение")
         record("solutions", s)
     quality = opt["quality"]

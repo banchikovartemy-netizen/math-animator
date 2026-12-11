@@ -123,3 +123,42 @@ def test_missing_disk(tmp_path):
 def test_speech():
     assert "больше или равно" in speak("x ≥ 12")
     assert "корень" in speak("√16") and "в кубе" in speak("2³")
+
+
+def test_offline_voice_integrity(tmp_path):
+    import hashlib
+    from oge_engine.recordings import RecordedVoice
+
+    source = tmp_path / "take.mp3"
+    source.write_bytes(b"fixture")
+    manifest = tmp_path / "voice.json"
+    manifest.write_text(
+        json.dumps(
+            dict(
+                voice="studio",
+                license="CC0",
+                clips={
+                    "Привет": dict(
+                        file=source.name,
+                        sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                    )
+                },
+            )
+        )
+    )
+    voice = RecordedVoice(manifest)
+    voice.save("Привет", tmp_path / "out.mp3")
+    assert (tmp_path / "out.mp3").read_bytes() == source.read_bytes()
+    source.write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        voice.save("Привет", tmp_path / "out.mp3")
+
+
+def test_ffmpeg_failure(tmp_path):
+    from oge_engine.media import qc
+    from subprocess import CalledProcessError
+
+    f = tmp_path / "corrupt.mp4"
+    f.write_bytes(b"damaged")
+    with pytest.raises(CalledProcessError):
+        qc(f, "preview")

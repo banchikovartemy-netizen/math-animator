@@ -208,6 +208,11 @@ def solve(t):
                 explanation=note,
                 speech=note,
                 animation="reveal",
+                restrictions=["Длина положительна"]
+                if k == "geometry"
+                else ["Знаменатели положительны"]
+                if k in {"fractions", "probability"}
+                else ["Параметры — положительные целые числа"],
                 verified=True,
             )
             for before, note, line in zip(
