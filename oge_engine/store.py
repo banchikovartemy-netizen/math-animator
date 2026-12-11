@@ -96,3 +96,6 @@ def backup(root, dest):
         raise FileExistsError(dest)
     with db(root) as c, closing(sqlite3.connect(dest)) as out:
         c.backup(out)
+        # A git snapshot must open correctly without SQLite WAL sidecars.
+        if out.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
+            raise RuntimeError("Не удалось зафиксировать автономный снимок SQLite")

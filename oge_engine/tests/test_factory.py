@@ -166,10 +166,27 @@ def test_ffmpeg_failure(tmp_path):
 
 def test_history_guard_rejects_empty_snapshot(tmp_path):
     from oge_engine.checkpoint import verify_history
+
     setup(tmp_path)
-    backup(tmp_path,tmp_path/'stale.db')
-    reserve(tmp_path,'batch','all','author')
-    backup(tmp_path,tmp_path/'new.db')
-    verify_history(tmp_path/'stale.db',tmp_path/'new.db')
+    backup(tmp_path, tmp_path / "stale.db")
+    reserve(tmp_path, "batch", "all", "author")
+    backup(tmp_path, tmp_path / "new.db")
+    verify_history(tmp_path / "stale.db", tmp_path / "new.db")
     with pytest.raises(ValueError):
-        verify_history(tmp_path/'new.db',tmp_path/'stale.db')
+        verify_history(tmp_path / "new.db", tmp_path / "stale.db")
+
+
+def test_backup_without_sqlite_sidecars(tmp_path):
+    from shutil import copyfile
+
+    setup(tmp_path)
+    reserve(tmp_path, "batch", "all", "author")
+    snapshot = tmp_path / "snapshot.db"
+    backup(tmp_path, snapshot)
+    copied = tmp_path / "transfer.db"
+    copyfile(snapshot, copied)
+    with sqlite3.connect(copied.as_uri() + "?immutable=1", uri=True) as c:
+        assert c.execute("pragma journal_mode").fetchone()[0] == "delete"
+        assert c.execute(
+            "select count(*) from tasks where batch='batch'"
+        ).fetchone() == (1,)

@@ -10,8 +10,10 @@ from .store import backup
 
 def verify_history(previous, snapshot):
     """Reject lost or rewritten video identities and tasks returned to the queue."""
-    with closing(sqlite3.connect(snapshot.as_uri()+"?mode=ro", uri=True)) as c:
-        c.execute("attach database ? as prior", (previous.as_uri()+"?mode=ro&immutable=1",))
+    with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as c:
+        c.execute(
+            "attach database ? as prior", (previous.as_uri() + "?mode=ro&immutable=1",)
+        )
         if c.execute("pragma quick_check").fetchone()[0] != "ok":
             raise ValueError("Повреждён снимок истории")
         for query in (

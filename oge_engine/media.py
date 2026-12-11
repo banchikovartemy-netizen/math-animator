@@ -301,6 +301,55 @@ def qc(movie, quality):
         "null",
         "-",
     )
+    # Inspect three decoded frames inside the content area. These checks catch blank
+    # encodes and unsafe margins, but cannot establish whether an explanation is clear.
+    sampled = []
+    for fraction in (0.12, 0.53, 0.88):
+        at = duration * fraction
+        raw = command(
+            "ffmpeg",
+            "-v",
+            "error",
+            "-ss",
+            str(at),
+            "-i",
+            movie,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=180:320",
+            "-pix_fmt",
+            "gray",
+            "-f",
+            "rawvideo",
+            "-",
+        )
+        gray = np.frombuffer(raw, dtype=np.uint8).reshape(320, 180)
+        foreground = gray > 45
+        if foreground.sum() < 60 or foreground[:12].any() or foreground[-12:].any():
+            # A sample at a fade boundary can be black. Verify the adjacent reading frame.
+            raw = command(
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(at + 0.45),
+                "-i",
+                movie,
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=180:320",
+                "-pix_fmt",
+                "gray",
+                "-f",
+                "rawvideo",
+                "-",
+            )
+            foreground = np.frombuffer(raw, dtype=np.uint8).reshape(320, 180) > 45
+        if foreground.sum() < 60 or foreground[:12].any() or foreground[-12:].any():
+            raise ValueError("Пустой или обрезанный контрольный кадр")
+        sampled.append(round(at, 3))
     pcm = np.frombuffer(
         command(
             "ffmpeg", "-v", "error", "-i", movie, "-map", "0:a:0", "-f", "f32le", "-"
@@ -320,6 +369,7 @@ def qc(movie, quality):
         decoded=True,
         peak=peak,
         rms=rms,
+        checked_frames_seconds=sampled,
         quiet_windows=int((quiet < 0.001).sum()),
         bytes=movie.stat().st_size,
     )
