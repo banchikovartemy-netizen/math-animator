@@ -46,6 +46,7 @@ jobs:
           git -C .factory-ledger config user.email "factory@users.noreply.github.com"
           mkdir "$RUNNER_TEMP/oge-production"
           cp .factory-ledger/factory.sqlite "$RUNNER_TEMP/oge-production/"
+          if test -d .factory-ledger/audio; then cp -r .factory-ledger/audio "$RUNNER_TEMP/oge-production/"; fi
           echo "OGE_HOME=$RUNNER_TEMP/oge-production" >> "$GITHUB_ENV"
           echo "OGE_STATE_CHECKOUT=$PWD/.factory-ledger" >> "$GITHUB_ENV"
           sudo apt-get -qq update
