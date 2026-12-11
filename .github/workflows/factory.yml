@@ -4,7 +4,7 @@ on:
     inputs:
       count: {description: 'Сколько новых видео', required: true, type: number, default: 1}
       category: {description: 'Тема или all', type: string, default: all}
-      difficulty: {description: 'Уровень', type: choice, options: [basic]}
+      difficulty: {description: 'Уровень', type: choice, options: [basic], default: basic}
       quality: {description: 'Профиль', type: choice, options: [standard, preview, high]}
       workers: {description: 'Параллелизм', type: string, default: auto}
       source: {description: 'Банк', type: string, default: author}
