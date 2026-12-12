@@ -315,3 +315,9 @@ def test_centered_multiline_and_formulas_for_every_category():
                     all_edges.extend((g.y + top, g.y + bottom))
                 assert (min(edges) + max(edges)) / 2 == pytest.approx(CENTER_X)
             assert (min(all_edges) + max(all_edges)) / 2 == pytest.approx(CENTER_Y)
+
+
+def test_narration_distinguishes_punctuation_from_division():
+    assert "делить" not in speak("Продажи по дням: 8, 10, 12 штук.")
+    assert "делить на" in speak("8⁵ : 8³")
+    assert speak("14:7") == "четырнадцать делить на семь"
