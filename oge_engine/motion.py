@@ -118,7 +118,8 @@ def transition(before, after, u):
 
 
 def stamp(frame, fps):
-    cs = round(100 * frame / fps)
+    # libass samples at frame PTS. Rounding up delays the event one frame.
+    cs = 100 * frame // fps
     return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
 
 

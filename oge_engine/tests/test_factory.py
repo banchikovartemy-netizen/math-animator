@@ -224,3 +224,15 @@ def test_neural_default_and_all_layouts():
                 assert all(
                     40 < g.x < 970 for g in layout(row["formula"], 850, 144, cfg)
                 )
+
+
+def test_motion_boundaries_are_visible_on_the_intended_frame():
+    from oge_engine.motion import stamp
+    from oge_engine.media import PROFILES
+
+    for _, _, fps in PROFILES.values():
+        for frame in range(60 * fps + 1):
+            hours, minutes, seconds = stamp(frame, fps).split(":")
+            cs = (3600 * int(hours) + 60 * int(minutes)) * 100
+            cs += int(seconds.replace(".", ""))
+            assert (frame - 1) * 100 < cs * fps <= frame * 100
