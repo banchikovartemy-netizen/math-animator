@@ -247,3 +247,71 @@ def test_russian_inflection_in_narration():
     assert speak("√(18 · 2)") == "корень из произведения чисел восемнадцать и два"
     t = task("probability", 1)
     assert "три синих шара" in script(t, solve(t))[0]["speech"]
+
+
+@pytest.mark.parametrize("quality", list(PROFILES))
+def test_centered_visible_text_and_solution(tmp_path, quality):
+    """Check the rendered ink, including the first and final frames of a lesson."""
+    import subprocess
+    import numpy as np
+    from oge_engine.motion import storyboard
+
+    w, h, fps = PROFILES[quality]
+    cfg = dict(font="DejaVu Sans", gold="#FFD166")
+    t = task("word", 7)
+    rows = script(t, solve(t))
+    # Keep the real time base for libass, sampling one settled frame per cue.
+    board = storyboard(t, rows, [2 * fps] * len(rows), fps, cfg)
+    (tmp_path / "layout.ass").write_text(board)
+    raw = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=black:s={w}x{h}:r=1",
+            "-vf",
+            r"ass=layout.ass,select=mod(n\,2),format=gray",
+            "-frames:v",
+            str(len(rows)),
+            "-fps_mode",
+            "passthrough",
+            "-f",
+            "rawvideo",
+            "-",
+        ],
+        cwd=tmp_path,
+    )
+    frames = np.frombuffer(raw, dtype=np.uint8).reshape(len(rows), h, w)
+    for i, frame in enumerate(frames):
+        visible = frame > 70
+        occupied = np.flatnonzero(visible.any(axis=1))
+        lines = np.split(occupied, np.where(np.diff(occupied) > h / 100)[0] + 1)
+        assert len(lines) > 2
+        for line in lines:
+            cols = np.flatnonzero(visible[line].any(axis=0))
+            assert abs((cols[0] + cols[-1] + 1) / 2 - w / 2) <= 1
+        top = int(h * (0.38 if i == 0 else 0.42))
+        active = np.flatnonzero(visible[top : int(0.62 * h)].any(axis=1))
+        assert abs((active[0] + active[-1] + 1) / 2 + top - h / 2) <= 1
+
+
+def test_centered_multiline_and_formulas_for_every_category():
+    from itertools import groupby
+    from oge_engine.motion import CENTER_X, CENTER_Y, ink, layout
+
+    for kind in TOPICS:
+        t = task(kind, 12)
+        for row in script(t, solve(t)):
+            glyphs = layout(row["formula"], CENTER_Y, 144, dict(font="DejaVu Sans"))
+            all_edges = []
+            for _, line in groupby(glyphs, key=lambda g: g.y):
+                edges = []
+                for g in line:
+                    left, top, right, bottom = ink(g.text, g.font, g.size)
+                    edges.extend((g.x + left, g.x + right))
+                    all_edges.extend((g.y + top, g.y + bottom))
+                assert (min(edges) + max(edges)) / 2 == pytest.approx(CENTER_X)
+            assert (min(all_edges) + max(all_edges)) / 2 == pytest.approx(CENTER_Y)

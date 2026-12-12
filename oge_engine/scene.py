@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import textwrap
 
-from manim import Scene, Text, FadeIn, TransformMatchingShapes, smooth
+from manim import DOWN, VGroup, Scene, Text, FadeIn, TransformMatchingShapes, smooth
 
 
 class FactoryLesson(Scene):
@@ -14,18 +14,18 @@ class FactoryLesson(Scene):
         self.camera.background_color = plan["background"]
 
         def text(value, y, size, color):
-            letters = Text(
-                "\n".join(textwrap.wrap(value, 29)),
-                font=plan["font"],
-                font_size=size,
-                color=color,
-            )
+            letters = VGroup(
+                *[
+                    Text(line, font=plan["font"], font_size=size, color=color)
+                    for line in textwrap.wrap(value, 29)
+                ]
+            ).arrange(DOWN, buff=0.15)
             letters.scale(min(1, 7.05 / letters.width, 3.0 / letters.height))
-            return letters.move_to([-0.28, y, 0])
+            return letters.move_to([0, y, 0])
 
         self.add(text(f"ОГЭ № {plan['number']}", 5.95, 32, "#FFFFFF"))
         original = plan["rows"][0]["formula"]
-        current = text(original, 0.8, 66, "#FFFFFF")
+        current = text(original, 0, 66, "#FFFFFF")
         self.add(current)
         pinned = None
         for index, (row, duration) in enumerate(zip(plan["rows"], plan["durations"])):
@@ -35,7 +35,7 @@ class FactoryLesson(Scene):
             opening = row["formula"] == original and pinned is None
             value = text(
                 row["formula"],
-                0.8 if opening else -1.55,
+                0,
                 66 if opening else 54,
                 plan["gold"] if row["label"] == "Ответ" else "#FFFFFF",
             )

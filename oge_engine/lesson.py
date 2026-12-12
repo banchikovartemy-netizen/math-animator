@@ -105,6 +105,12 @@ def script(t, s, short=False):
             if sep and ("=" in lhs or not any(x in lhs for x in ("x", "y", "P")))
             else previous
         )
+        if t["category"] == "graphs" and lhs == "0":
+            prompt = "y = 0"
+        elif "⇒" in prompt:
+            prompt = prompt.partition("⇒")[0].strip()
+        elif t["category"] == "practical" and lhs.isdecimal():
+            prompt = f"{lhs} : 5"
         rows.append(cue(prompt, step["speech"]))
         rows.append(cue(line, speak(line) + "."))
         previous = line

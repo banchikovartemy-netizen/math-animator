@@ -1,6 +1,6 @@
 """A continuous blackboard. Formula glyphs stay aligned across adjacent cues."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from functools import lru_cache
 import re
@@ -9,6 +9,39 @@ from PIL import ImageFont
 
 WHITE = "F6F5F2"
 DIM = "ABAEB8"
+CENTER_X, CENTER_Y = 1080 / 2, 1920 / 2
+FONT_SCALE = 1.15
+
+
+@lru_cache(maxsize=4096)
+def ink(token, family, size):
+    """Estimate visible edges relative to libass's centred line box."""
+    font = ImageFont.truetype(face(family), 256)
+    ascent, descent = font.getmetrics()
+    factor = size * FONT_SCALE / (ascent + descent)
+    mask, (x, y) = font.getmask2(token)
+    left, top, right, bottom = mask.getbbox()
+    dx = x - font.getlength(token) / 2
+    dy = y - (ascent + descent) / 2
+    return tuple(v * factor for v in (dx + left, dy + top, dx + right, dy + bottom))
+
+
+def center_lines(lines, y):
+    """Centre each line's ink, preserving baselines and typographic spacing."""
+    aligned = []
+    top, bottom = float("inf"), -float("inf")
+    for line in lines:
+        left, right = float("inf"), -float("inf")
+        for g in line:
+            x0, y0, x1, y1 = ink(g.text, g.font, g.size)
+            left = min(left, g.x + x0)
+            right = max(right, g.x + x1)
+            top = min(top, g.y + y0)
+            bottom = max(bottom, g.y + y1)
+        offset = CENTER_X - (left + right) / 2
+        aligned.extend(replace(g, x=g.x + offset) for g in line)
+    shift = y - (top + bottom) / 2
+    return [replace(g, y=g.y + shift) for g in aligned]
 
 
 @lru_cache(maxsize=32)
@@ -54,18 +87,13 @@ def layout(value, y, size, style, color=WHITE):
             lines[-1].append((tok, widths[-1] + gap + width / 2))
             widths[-1] += gap + width
         if max(widths) <= 852 and len(lines) * pt * 1.35 <= 425:
-            return [
-                Glyph(
-                    tok,
-                    505 + x - w / 2,
-                    y + (i - (len(lines) - 1) / 2) * pt * 1.35,
-                    pt,
-                    family,
-                    color,
-                )
-                for i, (line, w) in enumerate(zip(lines, widths))
-                for tok, x in line
-            ]
+            return center_lines(
+                [
+                    [Glyph(tok, x, i * pt * 1.35, pt, family, color) for tok, x in line]
+                    for i, line in enumerate(lines)
+                ],
+                y,
+            )
     raise ValueError(f"Формула слишком длинная: {value}")
 
 
@@ -87,6 +115,14 @@ def tint(a, b, t):
 def transition(before, after, u):
     """Match ordered tokens so equal digits on opposite sides never cross."""
     t = ease(u)
+    # A paragraph and a formula have different line breaks. Matching individual
+    # digits across the two would send them diagonally through the other lines.
+    if before and after and before[0].font != after[0].font:
+        for glyph in before:
+            yield glyph, max(0, 1 - 2 * t)
+        for glyph in after:
+            yield glyph, max(0, 2 * t - 1)
+        return
     matcher = SequenceMatcher(
         None, [g.text for g in before], [g.text for g in after], autojunk=False
     )
@@ -130,7 +166,7 @@ def event(start, end, fps, g, alpha=1):
     bgr = rgb[4:] + rgb[2:4] + rgb[:2]
     text = g.text.replace("\\", "").replace("{", "").replace("}", "")
     tags = (
-        rf"{{\an5\pos({g.x:.2f},{g.y:.2f})\fn{g.font}\fs{g.size * 1.15:.2f}"
+        rf"{{\an5\pos({g.x:.2f},{g.y:.2f})\fn{g.font}\fs{g.size * FONT_SCALE:.2f}"
         rf"\c&H{bgr}&\alpha&H{round((1 - alpha) * 255):02X}&}}"
     )
     return (
@@ -160,7 +196,9 @@ def storyboard(t, rows, frames, fps, style):
             0,
             sum(frames),
             fps,
-            Glyph(f"ОГЭ № {t['number']}", 505, 245, 58, style["font"]),
+            center_lines(
+                [[Glyph(f"ОГЭ № {t['number']}", 0, 0, 58, style["font"])]], 240
+            )[0],
         ),
     ]
     before = []
@@ -173,11 +211,11 @@ def storyboard(t, rows, frames, fps, style):
         end = stamp(sum(frames[:-1]), fps)
         if t["category"] == "geometry":
             drawing = (
-                "m 364 1340 l 364 1550 644 1550 364 1340 m 364 1525 l 389 1525 389 1550"
+                "m 400 1280 l 400 1490 680 1490 400 1280 m 400 1465 l 425 1465 425 1490"
             )
         else:
             drawing = (
-                "m 316 1440 l 705 1440 m 328 1320 l 328 1550 m 328 1540 l 678 1340"
+                "m 345 1380 l 735 1380 m 358 1260 l 358 1490 m 358 1480 l 708 1280"
             )
         output.append(
             f"Dialogue: 0,{start},{end},Main,,0,0,0,,"
@@ -194,7 +232,7 @@ def storyboard(t, rows, frames, fps, style):
         color = gold if final else WHITE
         active = layout(
             text,
-            850 if opening else 1150,
+            CENTER_Y,
             144 if opening or final else 112,
             style,
             color,
@@ -211,21 +249,19 @@ def storyboard(t, rows, frames, fps, style):
                 8: [2],
                 9: [0],
             }
-            from dataclasses import replace
-
             active = [
                 replace(g, color=gold) if index in focus.get(i, []) else g
                 for index, g in enumerate(active)
             ]
         target = []
         if not opening:
-            target += layout(original, 540, 80, style, DIM)
+            target += layout(original, 530, 80, style, DIM)
             if (
                 len(history) > 2
                 and history[-2] != original
                 and not re.search(r"[а-яё]{4}", original, re.I)
             ):
-                target += layout(history[-2], 860, 67, style, DIM)
+                target += layout(history[-2], 735, 67, style, DIM)
         target += active
         # The first cue is fully visible from frame zero.
         duration = (
