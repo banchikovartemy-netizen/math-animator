@@ -236,3 +236,14 @@ def test_motion_boundaries_are_visible_on_the_intended_frame():
             cs = (3600 * int(hours) + 60 * int(minutes)) * 100
             cs += int(seconds.replace(".", ""))
             assert (frame - 1) * 100 < cs * fps <= frame * 100
+
+
+def test_russian_inflection_in_narration():
+    assert speak("1/3 + 2/6") == "одна третья плюс две шестых"
+    assert speak("3/10") == "три десятых"
+    assert speak("324 руб.") == "триста двадцать четыре рубля"
+    assert speak("11%") == "одиннадцать процентов"
+    assert speak("21 шт.") == "двадцать одна штука"
+    assert speak("√(18 · 2)") == "корень из произведения чисел восемнадцать и два"
+    t = task("probability", 1)
+    assert "три синих шара" in script(t, solve(t))[0]["speech"]

@@ -1,6 +1,6 @@
 """One spoken thought and one mathematical state per cue."""
 
-from .voice import speak
+from .voice import form, speak
 from num2words import num2words
 
 
@@ -79,7 +79,21 @@ def script(t, s, short=False):
         "Найдите сумму ",
     ):
         problem = problem.removeprefix(prefix)
-    rows = [cue(problem, speak(t["statement"]), "Условие")]
+    intro = speak(t["statement"])
+    a = t["index"] + 2
+    b = 2 + t["index"] % 7
+    if t["category"] == "probability":
+        red = form(a, "красный шар", "красных шара", "красных шаров")
+        blue = form(b, "синий шар", "синих шара", "синих шаров")
+        problem = f"В мешке {a} {red} и {b} {blue}. Какова вероятность наугад достать красный шар?"
+        intro = speak(problem)
+    elif t["category"] == "progressions":
+        intro = speak(
+            f"Первый член прогрессии — {a}, разность — {b}. Найдём шестой член."
+        )
+    elif t["category"] == "fractions":
+        intro = "Сложим две дроби. " + speak(problem) + "."
+    rows = [cue(problem, intro, "Условие")]
     idea, why, verify, proof = reasoning(t, s)
     rows.append(cue(idea, why))
     previous = idea

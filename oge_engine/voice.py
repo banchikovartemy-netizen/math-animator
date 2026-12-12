@@ -24,23 +24,47 @@ class GoogleRussian:
         gTTS(text, lang="ru", timeout=(5, 15)).save(str(path))
 
 
+def form(n, one, few, many):
+    if 11 <= n % 100 <= 14:
+        return many
+    if n % 10 == 1:
+        return one
+    return few if 2 <= n % 10 <= 4 else many
+
+
+def fraction(match):
+    n, d = map(int, match.groups())
+    if not d:
+        raise ValueError("Нулевой знаменатель")
+    numerator = num2words(n, lang="ru", gender="f")
+    ending = form(
+        n, {"gender": "f"}, {"plural": True, "case": "g"}, {"plural": True, "case": "g"}
+    )
+    return numerator + " " + num2words(d, lang="ru", to="ordinal", **ending)
+
+
 def speak(text):
-    text = (
-        text.replace("км/ч", "километров в час")
-        .replace("км", "километров")
-        .replace("÷", " делить на ")
-        .replace("<", " меньше ")
-        .replace("₽", " рублей ")
-        .replace("руб.", "рублей")
-        .replace("шт.", "штук")
-    )
-    text = re.sub(
-        r"(\d+)%",
-        lambda m: m[1] + (" процента" if int(m[1]) in (2, 3, 4) else " процентов"),
-        text,
-    )
-    text = re.sub(r"√(\d+)", r" квадратный корень из числа \1 ", text)
-    text = re.sub(r"(\d+)/(\d+)", r" дробь \1 делить на \2 ", text)
+    units = {
+        "руб.": ("рубль", "рубля", "рублей"),
+        "₽": ("рубль", "рубля", "рублей"),
+        "шт.": ("штука", "штуки", "штук"),
+        "км": ("километр", "километра", "километров"),
+        "см": ("сантиметр", "сантиметра", "сантиметров"),
+        "%": ("процент", "процента", "процентов"),
+    }
+
+    def measure(match):
+        n = int(match[1])
+        unit = match[2]
+        words = num2words(n, lang="ru", gender="f" if unit == "шт." else "m")
+        return words + " " + form(n, *units[unit])
+
+    text = text.replace("км/ч", "км в час").replace("÷", " делить на ")
+    text = text.replace("<", " меньше ").replace(")(", ") умножить на (")
+    text = re.sub(r"(\d+)\s*(руб\.|шт\.|₽|%|см|км)", measure, text)
+    text = re.sub(r"√\((\d+) · (\d+)\)", r"корень из произведения чисел \1 и \2", text)
+    text = re.sub(r"√(\d+)", r"квадратный корень из числа \1", text)
+    text = re.sub(r"(\d+)/(\d+)", fraction, text)
     for symbol, word in [
         ("±", " плюс или минус "),
         ("⇒", " следовательно "),
