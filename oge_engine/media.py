@@ -5,8 +5,8 @@ import math
 import subprocess
 import wave
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
-from .voice import speak
+from .lesson import script
+from .motion import encode
 
 PROFILES = {
     "standard": (1080, 1920, 30),
@@ -19,34 +19,6 @@ def command(*args, timeout=240):
     return subprocess.run(
         list(map(str, args)), check=True, capture_output=True, timeout=timeout
     ).stdout
-
-
-def script(t, s, short=False):
-    end = s["answer"] + " " + s["unit"]
-    check = "Запомните этот порядок действий. Сначала определяем, что известно, затем выполняем преобразования и проверяем полученный ответ по условию."
-    rows = [
-        ("Условие", t["statement"], "", speak(t["statement"])),
-        ("Как решать", s["steps"][0]["explanation"], "", s["steps"][0]["speech"]),
-        (
-            "Шаг 1",
-            s["steps"][0]["explanation"],
-            s["steps"][0]["result"],
-            "Получаем следующее равенство. " + speak(s["steps"][0]["result"]),
-        ),
-        (
-            "Шаг 2",
-            s["steps"][1]["explanation"],
-            s["steps"][1]["result"],
-            s["steps"][1]["speech"],
-        ),
-        ("Ответ", t["statement"], end, "Ответ. " + speak(end) + ". " + check),
-    ]
-    if short:
-        rows[2] = (*rows[2][:3], speak(rows[2][2]))
-        rows[-1] = (*rows[-1][:3], "Ответ. " + speak(end) + ".")
-    return [
-        dict(label=l, caption=c, formula=f, speech=v.strip()) for l, c, f, v in rows
-    ]
 
 
 def timeline(paths, fps):
@@ -78,94 +50,15 @@ def stamp(sec):
     )
 
 
-def card(t, row, style):
-    im = Image.new("RGB", (1080, 1920), style["background"])
-    draw = ImageDraw.Draw(im)
-    face = command("fc-match", "-f", "%{file}", style["font"]).decode()
-
-    def block(txt, y, size, color, limit):
-        while size >= 30:
-            font = ImageFont.truetype(face, size)
-            lines = [""]
-            for word in txt.split():
-                line = (lines[-1] + " " + word).strip()
-                if lines[-1] and font.getlength(line) > 810:
-                    lines.append(word)
-                else:
-                    lines[-1] = line
-            if (
-                len(lines) * (size + 14) <= limit
-                and max(map(font.getlength, lines)) <= 810
-            ):
-                break
-            size -= 2
-        else:
-            raise ValueError("Текст не помещается в безопасную зону")
-        for line in lines:
-            draw.text((485, y), line, font=font, fill=color, anchor="mt")
-            y += size + 14
-
-    cyan, gold = style["accent"], style["gold"]
-    block(f"ОГЭ   •   № {t['number']}", 180, 54, cyan, 82)
-    block(t["topic"], 285, 55, "white", 180)
-    block("АВТОРСКИЙ АНАЛОГ", 480, 31, cyan, 65)
-    block(t["statement"], 610, 56, "white", 340)
-    draw.line((84, 1030, 886, 1030), fill=cyan, width=3)
-    block(row["label"], 1095, 44, cyan, 90)
-    if row["label"] != "Условие":
-        if row["label"] != "Ответ":
-            block(row["caption"], 1200, 40, "white", 230)
-        block(row["formula"], 1460, 72, gold, 170)
-    else:
-        block("Что известно и что нужно найти?", 1210, 48, gold, 200)
-    if row["label"] == "Как решать":
-        # Place scaled diagrams in the reserved lower band below the explanation.
-        if t["category"] == "geometry":
-            draw.line(
-                [(340, 1470), (340, 1590), (500, 1590), (340, 1470)], fill=gold, width=5
-            )
-            draw.line([(340, 1572), (358, 1572), (358, 1590)], fill=cyan, width=3)
-        if t["category"] == "graphs":
-            a = t["index"] + 2
-            # x in [0,2a], y in [-ab,ab]; midpoint of x axis is the root.
-            draw.line((275, 1530, 700, 1530), fill="white", width=2)
-            draw.line((275, 1440, 275, 1620), fill="white", width=2)
-            draw.line((275, 1610, 675, 1450), fill=cyan, width=5)
-            draw.ellipse((469, 1524, 481, 1536), fill=gold)
-            draw.text((470, 1540), str(a), font=ImageFont.truetype(face, 30), fill=gold)
-    return im
-
-
 def render(t, rows, clips, frames, lengths, quality, style, tmp):
     w, h, fps = PROFILES[quality]
-    entries = []
-    subs = []
     now = 0
+    subs = []
     for i, (r, count, spoken) in enumerate(zip(rows, frames, lengths)):
-        im = card(t, r, style)
-        if i == 0:
-            im.save(tmp / "cover.png")
-        img = tmp / f"card{i}.png"
-        im.resize((w, h), Image.Resampling.LANCZOS).save(img)
-        entries.extend(
-            [
-                f"file '{img.name}'",
-                f"option framerate {fps}",
-                f"duration {count / fps:.9f}",
-            ]
-        )
         subs.append(f"{i + 1}\n{stamp(now)} --> {stamp(now + spoken)}\n{r['speech']}\n")
         now += count / fps
     (tmp / "subtitles.srt").write_text("\n".join(subs))
-    (tmp / "slides.txt").write_text(
-        "\n".join(entries + [f"file '{img.name}'", f"option framerate {fps}"])
-    )
     join_audio(clips, frames, fps, tmp / "voice.wav")
-    # Fade each step in during its first six frames using the measured timeline.
-    filters = [f"fps={fps}"] + [
-        f"fade=t=in:s={n}:n=6:enable='between(n,{n},{n + 6})'"
-        for n in [sum(frames[:i]) for i in range(len(rows))]
-    ]
     if style.get("renderer", "cards") == "manim":
         import os, sys
 
@@ -225,44 +118,19 @@ def render(t, rows, clips, frames, lengths, quality, style, tmp):
             "-shortest",
             tmp / "video.mp4",
         )
+        command(
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            tmp / "video.mp4",
+            "-frames:v",
+            1,
+            tmp / "cover.png",
+        )
         return
-    command(
-        "ffmpeg",
-        "-v",
-        "error",
-        "-y",
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        tmp / "slides.txt",
-        "-i",
-        tmp / "voice.wav",
-        "-vf",
-        ",".join(filters),
-        "-frames:v",
-        sum(frames),
-        "-filter_threads",
-        1,
-        "-threads",
-        2,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        18,
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        "-movflags",
-        "+faststart",
-        tmp / "video.mp4",
-    )
+    encode(t, rows, frames, PROFILES[quality], style, tmp)
 
 
 def qc(movie, quality):

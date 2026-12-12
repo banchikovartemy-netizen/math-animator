@@ -57,10 +57,18 @@ jobs:
           case "$(realpath "$OGE_HOME")/" in "$GITHUB_WORKSPACE/"*) exit 1;; esac
           test "$ADS" = off
           mkdir -p "$RUNNER_TEMP/oge-result-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - uses: actions/cache@v4
+        if: vars.OGE_FACTORY_HOME == ''
+        with:
+          path: |
+            ~/.cache/oge-models
+            ~/.cache/pip
+          key: oge-cpu-${{ runner.arch }}-${{ hashFiles('oge_engine/neural.py','oge_engine/factory-requirements.txt') }}
       - name: Install factory tools
         run: |
           python3 -m venv "$RUNNER_TEMP/oge-venv"
           "$RUNNER_TEMP/oge-venv/bin/pip" install -r oge_engine/factory-requirements.txt pytest==8.3.5
+          "$RUNNER_TEMP/oge-venv/bin/pip" install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu
           echo "$RUNNER_TEMP/oge-venv/bin" >> "$GITHUB_PATH"
       - if: inputs.test
         run: env -u OGE_STATE_CHECKOUT -u OGE_HOME python -m pytest -q oge_engine/tests

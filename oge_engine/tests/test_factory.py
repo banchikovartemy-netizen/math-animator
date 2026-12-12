@@ -190,3 +190,37 @@ def test_backup_without_sqlite_sidecars(tmp_path):
         assert c.execute(
             "select count(*) from tasks where batch='batch'"
         ).fetchone() == (1,)
+
+
+def test_continuous_lesson():
+    from oge_engine.motion import storyboard
+
+    t = task("equations", 1)
+    rows = script(t, solve(t))
+    assert rows[0]["formula"] == "3x + 3 = 12"
+    assert rows[2]["formula"] == "3x + 3 − 3 = 12 − 3"
+    assert rows[-1]["formula"] == "x = 3"
+    assert "3 · 3 + 3 = 12" in [r["formula"] for r in rows]
+    board = storyboard(
+        t, rows, [120] * len(rows), 30, dict(font="DejaVu Sans", gold="#FFD166")
+    )
+    assert board.count("ОГЭ № 9") == 1
+    assert "АВТОРСКИЙ" not in board and "Шаг" not in board and "64D8CB" not in board
+    assert len(board.splitlines()) > 100
+
+
+def test_neural_default_and_all_layouts():
+    import tomllib
+    from oge_engine.motion import layout
+
+    cfg = tomllib.loads(Path("oge_engine/settings.toml").read_text())
+    assert cfg["voice"] == "silero-v5-ru-eugene"
+    for k in TOPICS:
+        for i in [1, 200]:
+            t = task(k, i)
+            rows = script(t, solve(t))
+            assert rows[-1]["label"] == "Ответ"
+            for row in rows:
+                assert all(
+                    40 < g.x < 970 for g in layout(row["formula"], 850, 144, cfg)
+                )

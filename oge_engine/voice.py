@@ -25,6 +25,20 @@ class GoogleRussian:
 
 
 def speak(text):
+    text = (
+        text.replace("км/ч", "километров в час")
+        .replace("км", "километров")
+        .replace("÷", " делить на ")
+        .replace("<", " меньше ")
+        .replace("₽", " рублей ")
+        .replace("руб.", "рублей")
+        .replace("шт.", "штук")
+    )
+    text = re.sub(
+        r"(\d+)%",
+        lambda m: m[1] + (" процента" if int(m[1]) in (2, 3, 4) else " процентов"),
+        text,
+    )
     text = re.sub(r"√(\d+)", r" квадратный корень из числа \1 ", text)
     text = re.sub(r"(\d+)/(\d+)", r" дробь \1 делить на \2 ", text)
     for symbol, word in [

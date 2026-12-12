@@ -1,9 +1,11 @@
-"""One trusted Manim class for the measured, data-only batch storyboard."""
+"""Optional Manim presentation of the same minimalist, timed lesson."""
 
 import json
 import os
 from pathlib import Path
-from manim import Scene, Text, FadeIn, FadeOut, Write, VGroup
+import textwrap
+
+from manim import Scene, Text, FadeIn, TransformMatchingShapes, smooth
 
 
 class FactoryLesson(Scene):
@@ -11,34 +13,37 @@ class FactoryLesson(Scene):
         plan = json.loads(Path(os.environ["OGE_SCENE_PLAN"]).read_text())
         self.camera.background_color = plan["background"]
 
-        def label(value, y, size, color):
-            obj = Text(value, font=plan["font"], font_size=size, color=color)
-            obj.scale(min(1, 7.05 / obj.width))
-            obj.move_to([-0.4, y, 0])
-            return obj
-
-        topic = label(plan["topic"], 6.3, 36, "#FFFFFF")
-        header = label(f"ОГЭ   •   № {plan['number']}", 7.15, 32, plan["accent"])
-        self.add(header, topic)
-        previous = None
-        for row, duration in zip(plan["rows"], plan["durations"]):
-            import textwrap
-
-            heading = label(row["label"], 3.8, 31, plan["accent"])
-            body = label(
-                "\n".join(textwrap.wrap(row["caption"], 28)), 1.5, 31, "#FFFFFF"
+        def text(value, y, size, color):
+            letters = Text(
+                "\n".join(textwrap.wrap(value, 29)),
+                font=plan["font"],
+                font_size=size,
+                color=color,
             )
-            value = label(row["formula"] or "Что нужно найти?", -2.6, 42, plan["gold"])
-            items = VGroup(heading, body, value)
-            for m in items:
-                if (
-                    abs(m.get_x()) + m.width / 2 > 4
-                    or abs(m.get_y()) + m.height / 2 > 7.5
-                ):
-                    raise ValueError("Границы кадра")
-            anim = [FadeIn(heading), FadeIn(body), Write(value)]
-            if previous is not None:
-                anim.append(FadeOut(previous))
-            self.play(*anim, run_time=0.6)
-            self.wait(duration - 0.6)
-            previous = items
+            letters.scale(min(1, 7.05 / letters.width, 3.0 / letters.height))
+            return letters.move_to([-0.28, y, 0])
+
+        self.add(text(f"ОГЭ № {plan['number']}", 5.95, 32, "#FFFFFF"))
+        original = plan["rows"][0]["formula"]
+        current = text(original, 0.8, 66, "#FFFFFF")
+        self.add(current)
+        pinned = None
+        for index, (row, duration) in enumerate(zip(plan["rows"], plan["durations"])):
+            if index == 0:
+                self.wait(duration)
+                continue
+            opening = row["formula"] == original and pinned is None
+            value = text(
+                row["formula"],
+                0.8 if opening else -1.55,
+                66 if opening else 54,
+                plan["gold"] if row["label"] == "Ответ" else "#FFFFFF",
+            )
+            moves = [TransformMatchingShapes(current, value)]
+            if not opening and pinned is None:
+                pinned = text(original, 3.0, 33, "#ABAEB8")
+                moves.append(FadeIn(pinned))
+            length = min(0.9, duration * 0.8)
+            self.play(*moves, run_time=length, rate_func=smooth)
+            self.wait(duration - length)
+            current = value

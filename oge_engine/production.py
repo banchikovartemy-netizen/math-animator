@@ -52,9 +52,16 @@ def worker(root, t, opt, cfg):
         from .recordings import RecordedVoice
 
         provider = RecordedVoice(cfg["recordings_manifest"])
+    elif cfg["voice"] == "silero-v5-ru-eugene":
+        from .neural import Silero
+
+        provider = Silero()
     else:
         provider = GoogleRussian()
-    if cfg["voice"] != "recordings" and cfg["voice"] != provider.name:
+    if (
+        cfg["voice"] not in ("recordings", "silero-v5-ru-eugene")
+        and cfg["voice"] != provider.name
+    ):
         raise ValueError("Неизвестный голос")
 
     def record(table, payload):
@@ -114,7 +121,14 @@ def worker(root, t, opt, cfg):
         raise ValueError("Объяснение длиннее минуты")
     versions = [
         digest(Path(__file__).with_name(f).read_bytes())
-        for f in ("media.py", "voice.py", "scene.py")
+        for f in (
+            "media.py",
+            "voice.py",
+            "scene.py",
+            "motion.py",
+            "lesson.py",
+            "neural.py",
+        )
     ]
     key = digest(
         dump(
@@ -148,7 +162,7 @@ def worker(root, t, opt, cfg):
         title = f"ОГЭ № {t['number']} · {t['topic']} · {tid}"
         tags = f"#ОГЭ{t['exam_year']} #математика #ОГЭ #решение #школа"
         desc = (
-            f"{t['statement']} Разбираем решение в два шага. {t['topic']}. Авторский аналог."
+            f"{t['statement']} Разбираем решение по действиям. {t['topic']}. Авторский аналог."
             if t["source"] == "author"
             else t["statement"]
         )

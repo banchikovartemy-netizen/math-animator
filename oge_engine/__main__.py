@@ -34,6 +34,8 @@ def main():
         "sync-spec",
     ):
         sub.add_parser(name)
+    edition = sub.add_parser("reissue")
+    edition.add_argument("edition")
     ad = sub.add_parser("ad-version")
     ad.add_argument("task")
     ad.add_argument("campaign", type=Path)
@@ -51,6 +53,11 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     cfg = tomllib.loads(args.config.read_text())
+    if args.cmd == "reissue":
+        from .reissue import reissue
+
+        reissue(root, args.edition, cfg)
+        return
     if args.cmd == "ad-version":
         from .ads import variant
 
